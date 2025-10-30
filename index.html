@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Colombia y sus fronteras — Mapa interactivo</title>
+  <!-- Fuentes -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <style>
+    :root{
+      --accent:#2b6f92;        /* azul acero */
+      --accent-2:#6b7280;      /* gris azulado */
+      --bg:#f6f7f9;            /* fondo claro */
+      --panel:#ffffff;         /* panel info */
+      --text:#0f1724;          /* texto principal */
+      --muted:#6b7280;         /* texto secundario */
+    }
+
+    html,body{height:100%;margin:0;font-family:'Poppins',system-ui,-apple-system,Segoe UI,Roboto,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+    .app{display:flex;height:100vh;gap:0}
+
+    /* Mapa a la izquierda */
+    #map{flex:1;min-width:360px;border-right:1px solid rgba(15,23,36,0.06)}
+
+    /* Panel derecho */
+    .panel{width:480px;background:var(--panel);box-shadow:0 6px 18px rgba(15,23,42,0.06);padding:22px;overflow:auto}
+    .header{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+    .brand{width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    .title{font-weight:600;font-size:18px}
+    .subtitle{font-size:13px;color:var(--muted)}
+
+    .country-title{font-size:20px;font-weight:600;margin:12px 0;color:var(--text)}
+    .summary{font-size:14px;line-height:1.6;color:var(--text);margin-bottom:12px}
+
+    .stats{display:flex;gap:12px;margin:12px 0}
+    .stat{background:#f3f5f7;padding:10px;border-radius:8px;flex:1;text-align:center}
+    .stat .label{font-size:12px;color:var(--muted)}
+    .stat h3{margin:6px 0 0;font-size:16px}
+
+    .gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+    .gallery img{width:100%;height:120px;object-fit:cover;border-radius:6px;border:1px solid rgba(15,23,36,0.04)}
+
+    .controls{margin-top:14px;display:flex;gap:8px}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+    .btn.secondary{background:#eef2f6;color:var(--text)}
+
+    footer{font-size:12px;color:var(--muted);margin-top:18px}
+    .note{font-size:12px;color:var(--muted);margin-top:10px}
+
+    @media (max-width:1000px){.app{flex-direction:column}.panel{width:100%;height:48vh}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="map"></div>
+    <aside class="panel">
+      <div class="header">
+        <div class="brand">CO</div>
+        <div>
+          <div class="title">Colombia y sus fronteras</div>
+          <div class="subtitle">Haz clic en un país o en Norte de Santander para ver la ficha completa (texto y galería)</div>
+        </div>
+      </div>
+
+      <div id="info">
+        <div class="country-title">Visión general — Colombia</div>
+        <div class="summary">Selecciona un país en el mapa (Panamá, Venezuela, Brasil, Perú, Ecuador) o el departamento Norte de Santander para ver la ficha completa: resumen, balanza comercial y galería de imágenes. Las imágenes y textos son de ejemplo; reemplázalos por tus propias fotos y datos cuando estés lista.</div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="label">Exportaciones</div>
+            <h3>$ 12.345 M</h3>
+          </div>
+          <div class="stat">
+            <div class="label">Importaciones</div>
+            <h3>$ 9.876 M</h3>
+          </div>
+        </div>
+
+        <div class="country-title">Galería</div>
+        <div class="gallery">
+          <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1200&auto=format&fit=crop" alt="ejemplo1">
+          <img src="https://images.unsplash.com/photo-1523381218828-9d3b6b4e1f3f?q=80&w=1200&auto=format&fit=crop" alt="ejemplo2">
+          <img src="https://images.unsplash.com/photo-1496307042754-b4aa456c4a2d?q=80&w=1200&auto=format&fit=crop" alt="ejemplo3">
+          <img src="https://images.unsplash.com/photo-1509395176047-4a66953fd231?q=80&w=1200&auto=format&fit=crop" alt="ejemplo4">
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="btnReset">Volver a vista general</button>
+          <button class="btn secondary" id="btnDownload">Guardar plantilla</button>
+        </div>
+
+        <div class="note">Nota: He usado imágenes de ejemplo (Unsplash). Reemplaza las URLs de la galería por tus 4–7 imágenes cuando editas el archivo HTML o subas las imágenes a un servidor.</div>
+        <footer>Plantilla lista — Puedes publicarla en GitHub Pages o Netlify (te doy pasos si quieres).</footer>
+      </div>
+
+    </aside>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    // Inicializar mapa
+    const map = L.map('map', {zoomControl:true}).setView([4.0, -72.5], 5);
+
+    // Capa base OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
+
+    // Definimos lugares con bounds aproximados y contenido de ejemplo
+    const lugares = {
+      'Colombia': {bounds: [[-4.5,-81.8],[12.5,-66.8]], title:'Colombia (general)', text: 'Resumen general de Colombia. Aquí va una descripción breve sobre el comercio exterior y datos agregados.', images:[
+        'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1200&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1523381218828-9d3b6b4e1f3f?q=80&w=1200&auto=format&fit=crop'
+      ], export:12345, import:9876},
+
+      'Panamá': {bounds: [[7.2,-83.2],[9.6,-77.1]], title:'Panamá', text:'Ejemplo: principales productos exportados: banano, pescado; importaciones: combustibles, textiles. Reemplaza con tus datos reales.', images:[
+        'https://images.unsplash.com/photo-1528825871115-3581a5387919?q=80&w=1200&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=1200&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1200&auto=format&fit=crop'
+      ], export:5000, import:8000},
+
+      'Venezuela': {bounds: [[0.6,-73.5],[12.2,-59.8]], title:'Venezuela', text:'Ejemplo: principales productos exportados: petróleo; principales importaciones: alimentos procesados, medicinas.', images:[
+        'https://images.unsplash.com/photo-1506765515384-028b60a970df?q=80&w=1200&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1511732351738-6c4f3d6c9b76?q=80&w=1200&auto=format&fit=crop'
+      ], export:6000, import:6000},
+
+      'Brasil': {bounds: [[-34.0,-74.0],[5.3,-34.8]], title:'Brasil', text:'Ejemplo: productos agrícolas y minerales; fuerte socio comercial regional.', images:[
+        'https://images.unsplash.com/photo-1496307042754-b4aa456c4a2d?q=80&w=1200&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1504198453319-5ce911bafcde?q=80&w=1200&auto=format&fit=crop'
+      ], export:15000, import:12000},
+
+      'Perú': {bounds: [[-18.3,-81.3],[1.0,-68.5]], title:'Perú', text:'Ejemplo: minerales y productos agrícolas; relación comercial estable.', images:[
+        'https://images.unsplash.com/photo-1503342452485-86f7f0ff9b5f?q=80&w=1200&auto=format&fit=crop'
+      ], export:8000, import:7000},
+
+      'Ecuador': {bounds: [[-5.0,-82.0],[2.5,-75.0]], title:'Ecuador', text:'Ejemplo: banano, camarón y petróleo como productos relevantes.', images:[
+        'https://images.unsplash.com/photo-1526481280698-2f2f4e6a4b5f?q=80&w=1200&auto=format&fit=crop'
+      ], export:7000, import:6500},
+
+      'Norte de Santander': {bounds: [[7.8,-75.9],[8.7,-72.6]], title:'Norte de Santander (departamento)', text:'Ejemplo: Norte de Santander — principales productos: combustibles, productos agrícolas; relación comercial con Venezuela.', images:[
+        'https://images.unsplash.com/photo-1509395176047-4a66953fd231?q=80&w=1200&auto=format&fit=crop'
+      ], export:900, import:1200}
+    };
+
+    // Dibujar rectángulos interactivos (bounds aproximados). Reemplaza por polígonos GeoJSON si tienes.
+    Object.keys(lugares).forEach(name => {
+      const item = lugares[name];
+      const rect = L.rectangle(item.bounds, {color: 'rgba(43,111,146,0.9)', weight:1, fillOpacity:0.04}).addTo(map);
+      rect.bindTooltip(name,{permanent:false,direction:'center',className:'map-tooltip'});
+      rect.on('click', ()=> showInfo(name));
+    });
+
+    // Mostrar información en el panel derecho
+    function showInfo(name){
+      const item = lugares[name];
+      map.fitBounds(item.bounds, {maxZoom:8, padding:[60,60]});
+
+      const info = document.getElementById('info');
+      info.innerHTML = `
+        <div class="country-title">${item.title}</div>
+        <div class="summary">${item.text}</div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="label">Exportaciones</div>
+            <h3>$ ${item.export.toLocaleString()}</h3>
+          </div>
+          <div class="stat">
+            <div class="label">Importaciones</div>
+            <h3>$ ${item.import.toLocaleString()}</h3>
+          </div>
+        </div>
+
+        <div class="country-title">Galería</div>
+        <div class="gallery">` + item.images.map(src => `<img src="${src}" alt="img">`).join('') + `</div>
+
+        <div class="controls">
+          <button class="btn" id="btnResetLocal">Volver a vista general</button>
+          <button class="btn secondary" id="btnDownloadLocal">Guardar plantilla</button>
+        </div>
+
+        <div class="note">Nota: Imágenes y textos de ejemplo. Para reemplazar, edita las URLs en la variable "lugares" dentro del HTML o sube las imágenes al mismo servidor y actualiza las rutas.</div>
+        <footer>Plantilla generada — Edita y publica en GitHub Pages o Netlify.</footer>
+      `;
+
+      // Listeners para botones
+      document.getElementById('btnResetLocal').addEventListener('click', ()=>{
+        map.setView([4.0, -72.5], 5);
+        showGeneral();
+      });
+      document.getElementById('btnDownloadLocal').addEventListener('click', ()=>{
+        alert('Para guardar la plantilla: guarda este archivo HTML localmente. Luego reemplaza las imágenes y súbelo a GitHub Pages o Netlify.');
+      });
+    }
+
+    // Vista general inicial
+    function showGeneral(){
+      map.fitBounds(lugares['Colombia'].bounds);
+      const info = document.getElementById('info');
+      info.innerHTML = `
+        <div class="country-title">Visión general — Colombia</div>
+        <div class="summary">Selecciona un país en el mapa o el departamento Norte de Santander para ver la ficha completa: resumen, balanza comercial y galería de imágenes.</div>
+
+        <div class="stats" style="margin-top:16px">
+          <div class="stat">
+            <div class="label">Exportaciones</div>
+            <h3>$ 12.345 M</h3>
+          </div>
+          <div class="stat">
+            <div class="label">Importaciones</div>
+            <h3>$ 9.876 M</h3>
+          </div>
+        </div>
+
+        <div class="country-title">Galería</div>
+        <div class="gallery">
+          <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1200&auto=format&fit=crop">
+          <img src="https://images.unsplash.com/photo-1523381218828-9d3b6b4e1f3f?q=80&w=1200&auto=format&fit=crop">
+          <img src="https://images.unsplash.com/photo-1496307042754-b4aa456c4a2d?q=80&w=1200&auto=format&fit=crop">
+          <img src="https://images.unsplash.com/photo-1509395176047-4a66953fd231?q=80&w=1200&auto=format&fit=crop">
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="btnReset">Volver a vista general</button>
+          <button class="btn secondary" id="btnDownload">Guardar plantilla</button>
+        </div>
+
+        <div class="note">Nota: Reemplaza las imágenes y textos de ejemplo con tus archivos. Puedes usar hasta 7 imágenes por ficha.</div>
+        <footer>Plantilla lista — Puedes publicarla con GitHub Pages o Netlify.</footer>
+      `;
+
+      document.getElementById('btnReset').addEventListener('click', ()=> showGeneral());
+      document.getElementById('btnDownload').addEventListener('click', ()=> alert('Guarda este archivo HTML localmente para usarlo como plantilla.'));
+    }
+
+    // Inicializar
+    showGeneral();
+  </script>
+</body>
+</html>
